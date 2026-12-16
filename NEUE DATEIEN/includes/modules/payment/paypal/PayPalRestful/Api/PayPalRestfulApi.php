@@ -12,7 +12,7 @@
  * @license https://www.zen-cart.com/license/2_0.txt GNU Public License V2.0
  * @version $Id: lat9 2023 Nov 16 Modified in v2.0.0 $
  *
- * Last updated: v1.3.6
+ * Last updated: v1.3.8
  */
 namespace PayPalRestful\Api;
 
@@ -595,6 +595,15 @@ class PayPalRestfulApi extends ErrorInfo
         $response = $this->curlPost('v1/notifications/verify-webhook-signature', $parameters);
         if ($response === false) {
             $this->log->write("==> End webhookVerifyByPostback (failed)", true);
+            return null;
+        }
+        /**
+         * A response carrying no verification_status tells us nothing either way.
+         * Report that as indeterminate rather than as a failed verification, so the
+         * caller can leave the event to be delivered again.
+         */
+        if (!isset($response['verification_status'])) {
+            $this->log->write("==> End webhookVerifyByPostback (no verification_status returned)", true);
             return null;
         }
         $this->log->write("==> End webhookVerifyByPostback (success)", true);

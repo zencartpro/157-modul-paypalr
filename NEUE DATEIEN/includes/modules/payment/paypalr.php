@@ -6,7 +6,7 @@
  * Zen Cart German Version - www.zen-cart-pro.at
  * @copyright Portions Copyright 2003 osCommerce
  * @license https://www.zen-cart-pro.at/license/3_0.txt GNU General Public License V3.0
- * @version $Id: paypalpr.php 2026-11-07 16:11:14Z webchills $
+ * @version $Id: paypalpr.php 2026-12-16 13:11:14Z webchills $
  *
  * Last updated: v1.3.8
  */
@@ -30,7 +30,7 @@ use PayPalRestful\Zc2Pp\CreatePayPalOrderRequest;
  */
 class paypalr extends base
 {
-    const CURRENT_VERSION = '1.3.7';
+    const CURRENT_VERSION = '1.3.8';
 
     const REDIRECT_LISTENER = HTTP_SERVER . DIR_WS_CATALOG . 'ppr_listener.php';
 
@@ -917,7 +917,7 @@ class paypalr extends base
                     'tag' => 'ppr-paypal',
                 ],
                 [
-                    'title' => '<span class="ppr-choice-label">' . MODULE_PAYMENT_PALPALR_CHOOSE_CARD . '</span>' ,
+                    'title' => '<span class="ppr-choice-label">' . MODULE_PAYMENT_PAYPALR_CHOOSE_CARD . '</span>' ,
                     'field' =>
                         '<script>' . file_get_contents(DIR_WS_MODULES . 'payment/paypal/PayPalRestful/jquery.paypalr.checkout.js') . '</script>' .
                         '<div id="ppr-choice-card" class="ppr-button-choice">' .
@@ -1114,6 +1114,22 @@ class paypalr extends base
         // Save the posted variables from the payment phase of checkout; the ppr_listener will use those to restore after
         // PayPal returns.
         //
+        // Note: Each posted variable's value must either be of type string or an array of strings!
+        //
+        foreach ($_POST as $key => $value) {
+            if (is_string($value)) {
+                continue;
+            } elseif (!is_array($value)) {
+                $this->setMessageAndRedirect(sprintf(MODULE_PAYMENT_PAYPALR_TEXT_GENERAL_ERROR, MODULE_PAYMENT_PAYPALR_TEXT_TITLE), FILENAME_CHECKOUT_PAYMENT);
+            } else {
+                foreach ($value as $sub_key => $sub_value) {
+                    if (!is_string($sub_value)) {
+                        $this->setMessageAndRedirect(sprintf(MODULE_PAYMENT_PAYPALR_TEXT_GENERAL_ERROR, MODULE_PAYMENT_PAYPALR_TEXT_TITLE), FILENAME_CHECKOUT_PAYMENT);
+                    }
+                }
+            }
+        }
+
         global $current_page_base;
         $_SESSION['PayPalRestful']['Order']['PayerAction'] = [
             'current_page_base' => $current_page_base,
@@ -1325,7 +1341,7 @@ class paypalr extends base
     {
         if ($_SESSION['PayPalRestful']['Order']['payment_source'] !== 'card') {
             return [
-                'title' => MODULE_PAYMENT_PALPALR_PAYING_WITH_PAYPAL,
+                'title' => MODULE_PAYMENT_PAYPALR_PAYING_WITH_PAYPAL,
             ];
         }
 
@@ -2299,10 +2315,12 @@ class paypalr extends base
             $source_file = DIR_FS_CATALOG . DIR_WS_MODULES . "payment/paypal/PayPalRestful/$next_file";
             $target_file = DIR_FS_CATALOG . $next_file;
 
-            $file_contents = file_get_contents($source_file);
-            file_put_contents($target_file, $file_contents);
+            if (!is_file($target_file) || md5_file($source_file) !== md5_file($target_file)) {
+                $file_contents = file_get_contents($source_file);
+                file_put_contents($target_file, $file_contents);
+            }
 
-            if (!file_exists($target_file) || filesize($source_file) !== filesize($target_file)) {
+            if (!file_exists($target_file) || md5_file($source_file) !== md5_file($target_file)) {
                 $files_ok = false;
                 $problem_files[] = $next_file;
             }
